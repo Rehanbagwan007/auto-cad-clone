@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoCAD Clone</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
+        }
+        .toolbar-icon {
+            transition: all 0.2s ease-in-out;
+        }
+        .toolbar-icon.active {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .toolbar-icon:hover {
+            background-color: #3730a3;
+            color: white;
+        }
+        canvas {
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="bg-gray-800 text-white overflow-hidden flex flex-col h-screen">
+
+    <!-- Header -->
+    <header class="bg-gray-900 text-white text-center py-2 shadow-md">
+        <h1 class="text-xl font-bold">CAD Clone</h1>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Toolbar -->
+        <div id="toolbar" class="bg-gray-900 p-2 flex flex-col space-y-2 shadow-lg">
+            <button data-tool="select" class="toolbar-icon p-3 rounded-lg" title="Select/Move (V)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
+            </button>
+            <button data-tool="pan" class="toolbar-icon p-3 rounded-lg" title="Pan (H)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5a.5.5 0 0 1-.5-.5v-13a.5.5 0 0 1 1 0v13a.5.5 0 0 1-.5.5Z"/><path d="M18.5 4a.5.5 0 0 1 .5.5v13a.5.5 0 0 1-1 0v-13a.5.5 0 0 1 .5-.5Z"/><path d="M5 12.5A.5.5 0 0 1 4.5 12H1a.5.5 0 0 1 0-1h3.5a.5.5 0 0 1 .5.5Z"/><path d="M23 12.5a.5.5 0 0 1-.5-.5h-3.5a.5.5 0 0 1 0-1H23a.5.5 0 0 1 .5.5Z"/><path d="M12 5.5a.5.5 0 0 1-.5-.5V1.5a.5.5 0 0 1 1 0V5a.5.5 0 0 1-.5.5Z"/><path d="M12 23.5a.5.5 0 0 1-.5-.5v-3.5a.5.5 0 0 1 1 0V23a.5.5 0 0 1-.5.5Z"/><path d="M12 12a2 2 0 1 0 2 2 2 2 0 0 0-2-2Z"/><path d="M12 12a2 2 0 1 0 2 2 2 2 0 0 0-2-2Z"/></svg>
+            </button>
+            <hr class="border-gray-700"/>
+            <button data-tool="line" class="toolbar-icon p-3 rounded-lg active" title="Line (L)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+            </button>
+            <button data-tool="rect" class="toolbar-icon p-3 rounded-lg" title="Rectangle (R)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+            </button>
+            <button data-tool="circle" class="toolbar-icon p-3 rounded-lg" title="Circle (C)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
+            </button>
+        </div>
+
+        <!-- Canvas -->
+        <div class="flex-1 bg-gray-700 relative">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <!-- Properties Panel -->
+        <div class="bg-gray-900 p-4 w-64 shadow-lg space-y-4">
+            <h3 class="text-lg font-semibold">Properties</h3>
+            <div>
+                <label for="colorPicker" class="block text-sm font-medium text-gray-400">Stroke Color</label>
+                <input type="color" id="colorPicker" value="#FFFFFF" class="mt-1 w-full h-10 p-1 bg-gray-800 border border-gray-700 rounded-lg cursor-pointer">
+            </div>
+            <div>
+                <label for="lineWidth" class="block text-sm font-medium text-gray-400">Line Width (<span id="lineWidthValue">2</span>px)</label>
+                <input type="range" id="lineWidth" min="1" max="50" value="2" class="mt-1 w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+            </div>
+             <hr class="border-gray-700"/>
+            <div>
+                <button id="clearCanvas" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">Clear Canvas</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer/Status Bar -->
+    <footer class="bg-gray-900 text-gray-400 px-4 py-1 text-xs flex justify-between">
+        <div id="tool-status">Tool: Line</div>
+        <div id="coords-status">X: 0, Y: 0</div>
+        <div id="zoom-status">Zoom: 100%</div>
+    </footer>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const toolbar = document.getElementById('toolbar');
+            
+            // --- Status Bar Elements ---
+            const toolStatus = document.getElementById('tool-status');
+            const coordsStatus = document.getElementById('coords-status');
+            const zoomStatus = document.getElementById('zoom-status');
+            
+            // --- Properties Elements ---
+            const colorPicker = document.getElementById('colorPicker');
+            const lineWidthSlider = document.getElementById('lineWidth');
+            const lineWidthValue = document.getElementById('lineWidthValue');
+            const clearCanvasBtn = document.getElementById('clearCanvas');
+
+            // --- State ---
+            let currentTool = 'line';
+            let isDrawing = false;
+            let isPanning = false;
+            let isDragging = false;
+            
+            let shapes = [];
+            let selectedShapeIndex = -1;
+            
+            let startX, startY;
+            let lastX, lastY; // For panning
+            
+            // --- Transformation State ---
+            let zoom = 1;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            // --- Resize canvas to fit parent ---
+            function resizeCanvas() {
+                const parent = canvas.parentElement;
+                canvas.width = parent.clientWidth;
+                canvas.height = parent.clientHeight;
+                draw();
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // --- Drawing Logic ---
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.save();
+                
+                // Apply transformations
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(zoom, zoom);
+                
+                // Draw all shapes
+                shapes.forEach((shape, index) => {
+                    ctx.strokeStyle = shape.color;
+                    ctx.lineWidth = shape.lineWidth / zoom; // Adjust line width based on zoom for consistency
+                    ctx.beginPath();
+                    
+                    switch(shape.type) {
+                        case 'line':
+                            ctx.moveTo(shape.x1, shape.y1);
+                            ctx.lineTo(shape.x2, shape.y2);
+                            break;
+                        case 'rect':
+                            ctx.rect(shape.x, shape.y, shape.w, shape.h);
+                            break;
+                        case 'circle':
+                            ctx.arc(shape.cx, shape.cy, shape.r, 0, Math.PI * 2);
+                            break;
+                    }
+                    ctx.stroke();
+
+                    // Highlight selected shape
+                    if (index === selectedShapeIndex) {
+                        ctx.strokeStyle = '#4f46e5';
+                        ctx.lineWidth = 2 / zoom;
+                        ctx.setLineDash([5 / zoom, 5 / zoom]);
+                        ctx.beginPath();
+                        if (shape.type === 'line') {
+                            const padding = 5 / zoom;
+                            ctx.moveTo(shape.x1 - padding, shape.y1 - padding);
+                            ctx.lineTo(shape.x2 + padding, shape.y1 - padding);
+                            ctx.lineTo(shape.x2 + padding, shape.y2 + padding);
+                            ctx.lineTo(shape.x1 - padding, shape.y2 + padding);
+                            ctx.closePath();
+                        } else if (shape.type === 'rect') {
+                            const padding = 5 / zoom;
+                            ctx.rect(shape.x - padding, shape.y - padding, shape.w + padding * 2, shape.h + padding * 2);
+                        } else if (shape.type === 'circle') {
+                             const padding = 5 / zoom;
+                             ctx.arc(shape.cx, shape.cy, shape.r + padding, 0, Math.PI * 2);
+                        }
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                });
+
+                ctx.restore();
+            }
+            
+            // --- Coordinate Transformation ---
+            function getMousePos(event) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: (event.clientX - rect.left - offsetX) / zoom,
+                    y: (event.clientY - rect.top - offsetY) / zoom,
+                };
+            }
+
+            // --- Tool Selection ---
+            function setActiveTool(tool) {
+                currentTool = tool;
+                document.querySelectorAll('.toolbar-icon').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                const activeButton = document.querySelector(`.toolbar-icon[data-tool="${tool}"]`);
+                if (activeButton) {
+                    activeButton.classList.add('active');
+                }
+                toolStatus.textContent = `Tool: ${tool.charAt(0).toUpperCase() + tool.slice(1)}`;
+
+                // Change cursor based on tool
+                if (tool === 'pan') {
+                    canvas.style.cursor = 'grab';
+                } else if (tool === 'select') {
+                    canvas.style.cursor = 'default';
+                } else {
+                    canvas.style.cursor = 'crosshair';
+                }
+            }
+
+            toolbar.addEventListener('click', (e) => {
+                const button = e.target.closest('.toolbar-icon');
+                if (button && button.dataset.tool) {
+                    setActiveTool(button.dataset.tool);
+                }
+            });
+
+            // --- Keyboard Shortcuts ---
+            window.addEventListener('keydown', (e) => {
+                switch(e.key.toLowerCase()) {
+                    case 'l': setActiveTool('line'); break;
+                    case 'r': setActiveTool('rect'); break;
+                    case 'c': setActiveTool('circle'); break;
+                    case 'v': setActiveTool('select'); break;
+                    case 'h': setActiveTool('pan'); break;
+                }
+            });
+
+            // --- Mouse Event Handlers ---
+            canvas.addEventListener('mousedown', (e) => {
+                const pos = getMousePos(e);
+                startX = pos.x;
+                startY = pos.y;
+                lastX = e.clientX;
+                lastY = e.clientY;
+
+                if (currentTool === 'pan') {
+                    isPanning = true;
+                    canvas.style.cursor = 'grabbing';
+                    return;
+                }
+                
+                if (currentTool === 'select') {
+                    selectedShapeIndex = getShapeAt(pos.x, pos.y);
+                    if (selectedShapeIndex !== -1) {
+                       isDragging = true;
+                    }
+                    draw();
+                    return;
+                }
+                
+                isDrawing = true;
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                const pos = getMousePos(e);
+
+                // Update coordinates in status bar
+                coordsStatus.textContent = `X: ${pos.x.toFixed(2)}, Y: ${pos.y.toFixed(2)}`;
+
+                if (isPanning) {
+                    const dx = e.clientX - lastX;
+                    const dy = e.clientY - lastY;
+                    offsetX += dx;
+                    offsetY += dy;
+                    lastX = e.clientX;
+                    lastY = e.clientY;
+                    draw();
+                    return;
+                }
+
+                if (isDragging && selectedShapeIndex !== -1) {
+                    const dx = pos.x - startX;
+                    const dy = pos.y - startY;
+                    const shape = shapes[selectedShapeIndex];
+
+                    if (shape.type === 'line') {
+                        shape.x1 += dx; shape.y1 += dy;
+                        shape.x2 += dx; shape.y2 += dy;
+                    } else if (shape.type === 'rect') {
+                        shape.x += dx; shape.y += dy;
+                    } else if (shape.type === 'circle') {
+                        shape.cx += dx; shape.cy += dy;
+                    }
+                    startX = pos.x;
+                    startY = pos.y;
+                    draw();
+                    return;
+                }
+
+                if (!isDrawing) return;
+
+                // Live preview drawing
+                draw(); // Redraw existing shapes first
+                
+                ctx.save();
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(zoom, zoom);
+                ctx.strokeStyle = colorPicker.value;
+                ctx.lineWidth = lineWidthSlider.value / zoom;
+                ctx.setLineDash([5 / zoom, 5 / zoom]);
+                ctx.beginPath();
+                
+                switch(currentTool) {
+                    case 'line':
+                        ctx.moveTo(startX, startY);
+                        ctx.lineTo(pos.x, pos.y);
+                        break;
+                    case 'rect':
+                        ctx.rect(startX, startY, pos.x - startX, pos.y - startY);
+                        break;
+                    case 'circle':
+                        const radius = Math.sqrt(Math.pow(pos.x - startX, 2) + Math.pow(pos.y - startY, 2));
+                        ctx.arc(startX, startY, radius, 0, Math.PI * 2);
+                        break;
+                }
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            canvas.addEventListener('mouseup', (e) => {
+                if (isPanning) {
+                    isPanning = false;
+                    canvas.style.cursor = 'grab';
+                    return;
+                }
+
+                if(isDragging) {
+                    isDragging = false;
+                    return;
+                }
+                
+                if (!isDrawing) return;
+                isDrawing = false;
+                
+                const pos = getMousePos(e);
+                let newShape = {
+                    color: colorPicker.value,
+                    lineWidth: lineWidthSlider.value
+                };
+
+                switch(currentTool) {
+                    case 'line':
+                        if(pos.x === startX && pos.y === startY) return; // ignore clicks
+                        newShape.type = 'line';
+                        newShape.x1 = startX;
+                        newShape.y1 = startY;
+                        newShape.x2 = pos.x;
+                        newShape.y2 = pos.y;
+                        break;
+                    case 'rect':
+                         if(pos.x === startX || pos.y === startY) return;
+                        newShape.type = 'rect';
+                        newShape.x = Math.min(startX, pos.x);
+                        newShape.y = Math.min(startY, pos.y);
+                        newShape.w = Math.abs(pos.x - startX);
+                        newShape.h = Math.abs(pos.y - startY);
+                        break;
+                    case 'circle':
+                        const radius = Math.sqrt(Math.pow(pos.x - startX, 2) + Math.pow(pos.y - startY, 2));
+                        if(radius === 0) return;
+                        newShape.type = 'circle';
+                        newShape.cx = startX;
+                        newShape.cy = startY;
+                        newShape.r = radius;
+                        break;
+                    default:
+                        return;
+                }
+                shapes.push(newShape);
+                draw();
+            });
+
+            canvas.addEventListener('mouseout', () => {
+                // To avoid lines being stuck when mouse leaves canvas while drawing
+                if (isDrawing) {
+                    isDrawing = false;
+                    draw();
+                }
+                isPanning = false;
+                isDragging = false;
+                canvas.style.cursor = currentTool === 'pan' ? 'grab' : 'crosshair';
+            });
+
+
+            // --- Zoom Logic ---
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const scaleAmount = 1.1;
+                const mouse = {
+                    x: e.clientX - canvas.getBoundingClientRect().left,
+                    y: e.clientY - canvas.getBoundingClientRect().top
+                };
+                
+                // Calculate world coordinates before zoom
+                const worldX = (mouse.x - offsetX) / zoom;
+                const worldY = (mouse.y - offsetY) / zoom;
+                
+                if (e.deltaY < 0) {
+                    // Zoom in
+                    zoom *= scaleAmount;
+                } else {
+                    // Zoom out
+                    zoom /= scaleAmount;
+                }
+
+                // Keep zoom within reasonable bounds
+                zoom = Math.max(0.1, Math.min(zoom, 20));
+
+                // Adjust offset to keep world coordinates at the same screen position
+                offsetX = mouse.x - worldX * zoom;
+                offsetY = mouse.y - worldY * zoom;
+
+                zoomStatus.textContent = `Zoom: ${(zoom * 100).toFixed(0)}%`;
+                draw();
+            });
+
+            // --- Selection Logic ---
+            function getShapeAt(x, y) {
+                // Find topmost shape by iterating backwards
+                for (let i = shapes.length - 1; i >= 0; i--) {
+                    const shape = shapes[i];
+                    const tolerance = 5 / zoom; // click tolerance
+                    
+                    switch(shape.type) {
+                        case 'line':
+                             const d = distToSegment({x, y}, {x: shape.x1, y: shape.y1}, {x: shape.x2, y: shape.y2});
+                             if (d < tolerance) return i;
+                            break;
+                        case 'rect':
+                            if (x > shape.x && x < shape.x + shape.w && y > shape.y && y < shape.y + shape.h) {
+                                return i;
+                            }
+                            break;
+                        case 'circle':
+                            const dist = Math.sqrt(Math.pow(x - shape.cx, 2) + Math.pow(y - shape.cy, 2));
+                            if (dist < shape.r + tolerance) {
+                                return i;
+                            }
+                            break;
+                    }
+                }
+                return -1; // No shape found
+            }
+            
+            // Helper for line selection: distance from point p to line segment v-w
+            function distToSegment(p, v, w) {
+                const l2 = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+                if (l2 === 0) return Math.sqrt((p.x - v.x) ** 2 + (p.y - v.y) ** 2);
+                let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+                t = Math.max(0, Math.min(1, t));
+                const projection = { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) };
+                return Math.sqrt((p.x - projection.x) ** 2 + (p.y - projection.y) ** 2);
+            }
+
+            // --- Properties Panel Event Listeners ---
+            lineWidthSlider.addEventListener('input', (e) => {
+                lineWidthValue.textContent = e.target.value;
+                if (selectedShapeIndex !== -1) {
+                    shapes[selectedShapeIndex].lineWidth = e.target.value;
+                    draw();
+                }
+            });
+
+            colorPicker.addEventListener('input', (e) => {
+                 if (selectedShapeIndex !== -1) {
+                    shapes[selectedShapeIndex].color = e.target.value;
+                    draw();
+                }
+            });
+
+            clearCanvasBtn.addEventListener('click', () => {
+                if(confirm('Are you sure you want to clear the canvas? This cannot be undone.')) {
+                    shapes = [];
+                    selectedShapeIndex = -1;
+                    // Reset view
+                    zoom = 1;
+                    offsetX = 0;
+                    offsetY = 0;
+                    zoomStatus.textContent = 'Zoom: 100%';
+                    draw();
+                }
+            });
+
+            // --- Initial Setup ---
+            setActiveTool('line');
+            draw();
+        });
+    </script>
+
+</body>
+</html>
